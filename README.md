@@ -17,7 +17,7 @@ A fork of [Gantt Calendar](https://github.com/sustcsugar/obsidian-gantt-calendar
 | **Gantt and month open on all tags** | The gantt and month views always start unfiltered — no tag selected = every tag shown. A tag you pick there filters for the session but isn't restored at the next start (upstream kept the last selection, so a view could open on one project). The other views keep their saved tag filters. |
 | **Sync id hidden** | The calendar bridge's hidden `(id:: a1b2c3)` on a todo line is not shown in cards, tooltips, drag chips or gantt bar names. Display only: every write-back (tick, drag, resize, edit) keeps it, or the Obsidian ↔ Apple Calendar sync would lose the todo. |
 | **Only the colours on cards** | Calendar cards show the task text in its colour, without tag pills (`#röd`, `#UND` …). The **#** button in the toolbar (task list and calendar views) or the command **Visa/dölj taggtext i kalendern** brings the tag text back — then each view's own *show tags* setting applies. Tooltips always list the tags. |
-| **Follows the vault's tree contract** | *Open in Gantt calendar* reads the vault's tree from `.obsidian/vault-struktur.json` (areas `01_HEM/`, `02_PROJEKT/`, `03_RISE/`, an `_archive/` per kontext) through the vendored library `src/fork/vault_struktur.js`, so the folder layout is no longer written into the plugin. Archived projects (and whole archived kontexts) scope exactly like active ones. Without the contract file the command shows a notice and does nothing. |
+| **Follows the vault's tree contract** | *Open in Gantt calendar* reads the vault's tree from `.obsidian/vault-struktur.json` (areas `01_HEM/`, `02_PROJEKT/`, `03_RISE/`, an `_archive/` per kontext, optionally split into year folders `_archive/_2024/`) through the vendored library `src/fork/vault_struktur.js`, so the folder layout is no longer written into the plugin. Archived projects (and whole archived kontexts) scope exactly like active ones. Without the contract file the command shows a notice and does nothing. |
 | **Latin ribbon name** | The ribbon icon says *Gantt Calendar* (upstream: 甘特日历 whatever the language). |
 
 ### The colours
@@ -38,8 +38,8 @@ The first colour tag on a line decides. Defined in `src/fork/vaultColors.ts` and
 
 | Opened from | The calendar shows |
 |---|---|
-| a project folder `01_HEM/<PROJ>`, `03_RISE/<PROJ>` or `02_PROJEKT/<CTX>/<PROJ>` (or anything inside it), also under `_archive/` | project `<PROJ>` |
-| a kontext folder: `01_HEM`, `03_RISE`, or a kontext folder of `02_PROJEKT` (`02_PROJEKT/<CTX>`, also `02_PROJEKT/_archive/<CTX>`) | context `<CTX>` |
+| a project folder `01_HEM/<PROJ>`, `03_RISE/<PROJ>` or `02_PROJEKT/<CTX>/<PROJ>` (or anything inside it), also under `_archive/` or a year folder `_archive/_YYYY/` | project `<PROJ>` |
+| a kontext folder: `01_HEM`, `03_RISE`, or a kontext folder of `02_PROJEKT` (`02_PROJEKT/<CTX>`, also `02_PROJEKT/_archive/<CTX>` or `02_PROJEKT/_archive/_YYYY/<CTX>`) | context `<CTX>` |
 | a note with `projekt: "#PROJ"` (hub, subproject note, clipping, person hub) | project `PROJ` |
 | a note inside a project folder without `projekt` | that project |
 | a note at kontext level (`<kontext folder>/notes/…`, `_inbox.md`) or with only `kontext:` | that context |

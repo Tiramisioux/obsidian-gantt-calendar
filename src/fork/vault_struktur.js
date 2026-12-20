@@ -1,4 +1,4 @@
-// vendored from obsidian-vault-functions/lib/vault_struktur.js sha1:8ca7f793d75000359583a3f72f75f41f45a77075 — do not edit here
+// vendored from obsidian-vault-functions/lib/vault_struktur.js sha1:97a6744bf53294b4ec191fa09e9ee4e0e58ffa0f — do not edit here
 // Reference library for the vault tree contract (version 1) - JS twin of vault_struktur.py.
 //
 // Same API, identical snake_case names, tested against the same vault_struktur_cases.json.
@@ -13,6 +13,7 @@ const VaultStruktur = (function () {
   const REQUIRED = ["version", "områden", "arkiv", "anteckningar", "analog", "inkorg", "standardkontext"];
   const CAPS_RE = /^[A-ZÅÄÖÉÈ0-9_-]+$/;
   const LETTER_RE = /[A-ZÅÄÖÉÈ]/;
+  const YEAR_RE = /^_[0-9]{4}$/;
   const HUB_LIKE_RE = /^_?[0-9]{14}\s+.+\s+hub\.md$/;
   const TOKEN_END = "(?![0-9A-Za-z_\\u00C0-\\u024F])";
   const SV_MAP = { "å": "{", "ä": "|", "ö": "}", "é": "e", "è": "e" };
@@ -188,11 +189,24 @@ const VaultStruktur = (function () {
       return rx;
     }
 
+    // The archive folder `arc` and its year folders (`arc/_2024`, ascending): where archived entries sit.
+    _arch_dirs(arc) {
+      return [arc].concat(this._dirs(arc).filter((n) => YEAR_RE.test(n)).sort().map((n) => arc + "/" + n));
+    }
+
+    // `base/_archive[/_YYYY]/name` where it exists (flat first, then the years ascending), else null.
+    _find_archived(base, name) {
+      for (const loc of this._arch_dirs(base + "/" + this._arkiv)) {
+        if (this._has_dir(loc + "/" + name)) return loc + "/" + name;
+      }
+      return null;
+    }
+
     _kontext_loc(k) {
       const act = this._open + "/" + k;
-      const arc = this._open + "/" + this._arkiv + "/" + k;
       if (this._has_dir(act)) return [act, false];
-      if (this._has_dir(arc)) return [arc, true];
+      const arc = this._find_archived(this._open, k);
+      if (arc !== null) return [arc, true];
       return [act, false];
     }
 
@@ -200,16 +214,17 @@ const VaultStruktur = (function () {
       if (this._fixed.has(k)) {
         const base = this._fixed.get(k);
         if (!this._has_dir(base)) return [];
-        const locs = [[base, false]];
-        if (include_archived) locs.push([base + "/" + this._arkiv, true]);
+        let locs = [[base, false]];
+        if (include_archived) locs = locs.concat(this._arch_dirs(base + "/" + this._arkiv).map((d) => [d, true]));
         return locs;
       }
       if (this._open === null) return [];
       const [base, karch] = this._kontext_loc(k);
       if (!this._has_dir(base)) return [];
-      if (karch) return include_archived ? [[base, true], [base + "/" + this._arkiv, true]] : [];
-      const locs = [[base, false]];
-      if (include_archived) locs.push([base + "/" + this._arkiv, true]);
+      const arcs = () => this._arch_dirs(base + "/" + this._arkiv).map((d) => [d, true]);
+      if (karch) return include_archived ? [[base, true]].concat(arcs()) : [];
+      let locs = [[base, false]];
+      if (include_archived) locs = locs.concat(arcs());
       return locs;
     }
 
@@ -232,6 +247,7 @@ const VaultStruktur = (function () {
       if (s.length && s[0] === this._arkiv) {
         arch = in_arch = true;
         s = s.slice(1);
+        if (s.length && YEAR_RE.test(s[0])) s = s.slice(1);
       }
       let p = null;
       if (!fixed) {
@@ -247,6 +263,7 @@ const VaultStruktur = (function () {
         if (s.length && s[0] === this._arkiv) {
           arch = in_arch = true;
           s = s.slice(1);
+          if (s.length && YEAR_RE.test(s[0])) s = s.slice(1);
         }
       }
       out["kontext"] = k;
@@ -291,8 +308,7 @@ const VaultStruktur = (function () {
       if (this._fixed.has(k)) return this._fixed.get(k);
       if (this._open === null) return null;
       const act = this._open + "/" + k;
-      const arc = this._open + "/" + this._arkiv + "/" + k;
-      if (arkiverad === true) return arc;
+      if (arkiverad === true) return this._find_archived(this._open, k) || this._open + "/" + this._arkiv + "/" + k;
       if (arkiverad === false) return act;
       return this._kontext_loc(k)[0];
     }
@@ -311,11 +327,11 @@ const VaultStruktur = (function () {
       }
       if (karch) return base + "/" + p;
       const act = base + "/" + p;
-      const arc = base + "/" + this._arkiv + "/" + p;
-      if (arkiverad === true) return arc;
       if (arkiverad === false) return act;
+      const arc = this._find_archived(base, p);
+      if (arkiverad === true) return arc || base + "/" + this._arkiv + "/" + p;
       if (this._has_dir(act)) return act;
-      if (this._has_dir(arc)) return arc;
+      if (arc !== null) return arc;
       return act;
     }
 
@@ -368,7 +384,7 @@ const VaultStruktur = (function () {
       const fm = this._read_fm(fm_of);
       if (p === null && !this._fixed.has(k) && fm) {
         let dirs = [folder];
-        for (const loc of [folder, folder + "/" + this._arkiv]) {
+        for (const loc of [folder].concat(this._arch_dirs(folder + "/" + this._arkiv))) {
           dirs = dirs.concat(this._dirs(loc).filter((n) => this._is_name(n)).map((n) => loc + "/" + n));
         }
         let cands = [];
@@ -392,8 +408,8 @@ const VaultStruktur = (function () {
         if (kt !== null && this._has_dir(mapp)) names.add(kt);
       }
       if (this._open !== null) {
-        const locs = [this._open];
-        if (include_archived) locs.push(this._open + "/" + this._arkiv);
+        let locs = [this._open];
+        if (include_archived) locs = locs.concat(this._arch_dirs(this._open + "/" + this._arkiv));
         for (const loc of locs) {
           for (const n of this._dirs(loc)) if (this._is_name(n)) names.add(n);
         }
@@ -425,7 +441,8 @@ const VaultStruktur = (function () {
           }
         }
         if (!this._fixed.has(k) && this._open !== null && compare_key(k) === want) {
-          for (const [folder, arch] of [[this._open + "/" + k, false], [this._open + "/" + this._arkiv + "/" + k, true]]) {
+          const kfolders = [[this._open + "/" + k, false]].concat(this._arch_dirs(this._open + "/" + this._arkiv).map((d) => [d + "/" + k, true]));
+          for (const [folder, arch] of kfolders) {
             if (this._has_dir(folder)) {
               out.push({ kontext: k, projekt: k, arkiverad: arch, folder: folder, hub: this._hub_at(folder, k, null, null) });
             }
